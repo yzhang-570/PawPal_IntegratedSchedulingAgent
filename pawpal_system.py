@@ -1,8 +1,9 @@
+import copy
 from datetime import datetime, timedelta, date
 
 valid_priorities = ["low", "medium", "high"]
 valid_species = ["dog", "cat", "other"]
-valid_frequencies = ["daily", "weekly"]
+valid_frequencies = ["daily", "weekly", "custom"]
 
 class Task:
     """Represents a recurring pet care task."""
@@ -10,7 +11,7 @@ class Task:
     _next_id = 1
 
     """int id, str title, bool completed, int duration, str priority, str frequency, time preferred_time, time scheduled_time"""
-    def __init__(self, title: str, duration: int, priority: str, frequency: str = "daily", preferred_time: datetime | None = None):
+    def __init__(self, title: str, duration: int, priority: str, frequency: str = "daily", preferred_time: datetime | None = None, interval_days: int | None = None):
                  
         """Initialize task details and assign a unique task_id."""
 
@@ -27,6 +28,7 @@ class Task:
             self.priority = priority            # "low", "medium", "high"
 
         self.preferred_time = preferred_time    # preferred start time
+        self.interval_days = interval_days      # custom recurrence interval in days
         self.scheduled_time = None
         self.completed = False
 
@@ -74,6 +76,15 @@ class Task:
     def set_as_completed(self) -> None:
         """Mark the task as completed and returns next occurrence."""
         self.completed = True
+
+    @staticmethod
+    def format_time(dt: datetime) -> str:
+        """Return time as H:MM am/pm (e.g. 9:05 am, 1:30 pm)."""
+        hour = dt.hour
+        mins = dt.minute
+        period = "am" if hour < 12 else "pm"
+        display_hour = hour % 12 or 12
+        return f"{display_hour}:{mins:02d} {period}"
 
     def get_end_time(self) -> datetime | None:
         """Return the end time derived from scheduled_time + duration. Returns None if not scheduled."""
@@ -208,19 +219,54 @@ class Scheduler:
         DEFAULT_START_HOUR = 8
 
         for task in sorted_tasks:
-            days = list(schedule.keys()) if task.frequency == "daily" else [list(schedule.keys())[0]]
+            all_days = list(schedule.keys())
+            if task.frequency == "custom" and task.interval_days:
+                days = [d for i, d in enumerate(all_days) if i % task.interval_days == 0]
+            elif task.frequency == "daily":
+                days = all_days
+            else:
+                days = [all_days[0]]
 
             for day in days:
+                task_copy = copy.copy(task)
                 if task.preferred_time is not None:
                     candidate = datetime.combine(day, task.preferred_time.time())
                 else:
                     candidate = datetime(day.year, day.month, day.day, DEFAULT_START_HOUR, 0)
 
-                task.schedule_at(candidate)
-                if not self.has_conflict(schedule[day], task):
-                    schedule[day].append(task)
+                task_copy.schedule_at(candidate)
+                if self.has_conflict(schedule[day], task_copy):
+                    start_of_day = datetime(day.year, day.month, day.day, DEFAULT_START_HOUR, 0)
+                    candidate = self._find_slot(schedule[day], task_copy.duration, start_of_day)
+                    task_copy.schedule_at(candidate)
+
+                if not self.has_conflict(schedule[day], task_copy):
+                    schedule[day].append(task_copy)
+
+        for day in schedule:
+            schedule[day].sort(key=lambda t: t.scheduled_time)
 
         return schedule
+
+    # Helper function for generate_plan
+    def _find_slot(self, day_tasks: list[Task], duration: int, start_of_day: datetime) -> datetime:
+        """Return the earliest start time >= start_of_day that fits duration minutes without overlapping day_tasks."""
+        sorted_tasks = sorted(
+            (t for t in day_tasks if t.scheduled_time and t.get_end_time()),
+            key=lambda t: t.scheduled_time,
+        )
+        candidate = start_of_day
+        for existing in sorted_tasks:
+            # completely before
+            if candidate < existing.scheduled_time and candidate + timedelta(minutes=duration) <= existing.scheduled_time:
+                return candidate
+            if candidate < existing.get_end_time(): # if it begins before the end of an existing, but ends after the existing
+                # aka. starts before but ends overlapping or after
+                candidate = existing.get_end_time()
+
+        # else -> starts completely after
+        return candidate
+
 
     def complete_task(self, task: Task):
         task.set_as_completed()
@@ -268,7 +314,6 @@ class Scheduler:
         return filtered
 
 
-    # TODO: understand why this works
     def has_conflict(self, day_tasks: list[Task], task: Task) -> bool:
         """Return True if task overlaps with any already-scheduled task in day_tasks.
         
