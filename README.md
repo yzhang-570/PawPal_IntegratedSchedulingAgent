@@ -19,6 +19,7 @@ The latest version adds the capability to interprets constraints and supports st
 - Natural language parsing
 
 ## Architecture Overview
+<img width="500" alt="Natural Language Task-2026-04-29-044230" src="https://github.com/user-attachments/assets/51b282b8-b394-49df-99b0-d9207593a506" />
 
 The system consists of 3 core components: UI, NL Parser Agent, and Core System.
 
@@ -37,39 +38,36 @@ pip install -r requirements.txt
 ```
 
 ## Sample Interactions
+### 1. Successfully adding a walk for 1 hour
+<img width="500" alt="successful_duration" src="https://github.com/user-attachments/assets/8f1ff39d-9b9a-4997-ae1c-bedcf92b6199" />
 
-### Doing X
-<!-- todo: add demo picture -->
+### 2. Successfully adding a vet appointment as a high priority task
+<img width="502" alt="vet_appointment" src="https://github.com/user-attachments/assets/b564a170-54ce-48d7-835a-92ff7dc905e5" />  
 
-### Doing X
-<!-- todo: add demo picture -->
+### 3. The generated schedule
+<img width="507" alt="Schedule" src="https://github.com/user-attachments/assets/832a7b3e-038b-4f80-bb70-f81983c5e3a0" />  
 
 ## Design Decisions
 ### Parsing Strategy
-The NL Parser attempts to parse using AI first to handle nuance and only falls back on a regex if the call fails. This incurs longer wait times upon the first call to the AI to parse user input. Likewise, calling AI first also introduces additional delays for simpler calls with few keywords that a regex may handle more efficiently.
+The NL Parser attempts to parse using AI first to handle nuance and only falls back on a regex if the call fails.    
+**Tradeoffs:**
+1. Longer wait times upon the first call to the AI to parse user input
+2. Additional delays for simpler calls with few keywords that a regex may handle more efficiently
 
 ### Determining Priority
-The priority of tasks is determined by a hash table to allows the covered keywords to always reliably map to the specified priority. However, this sometimes results in incorrect interpretations due to utilizing a hardcoded approach, which the parser often falls back on when the AI fails due to sometimes failing to handle more complex context. For instance, attending surgery and canceling a vet appointment shouldn't have the same priority, but both are classified as high priority for the surgery and vet keywords. 
+The priority of tasks is determined by a hash table to allows the covered keywords to always reliably map to the specified priority.  
+  **Tradeoffs:**
+- Incorrect interpretations due to utilizing a hardcoded approach, which the parser often falls back on when the AI fails due to sometimes failing to handle more complex context
+- Ex. Attending surgery and canceling a vet appointment shouldn't have the same priority, but both are classified as high priority for the surgery and vet keywords. 
 
 ## Testing Summary
-The NL parser worked when fed prompts that followed expected formats or hit specified keywords. It failed when prompts strayed from these formats. 
+The NL parser worked when fed prompts that followed expected formats or hit specified keywords. It failed when prompts strayed from these formats.
+
 Duration expects numerical values preceeding the keywords, hour(s) or minute(s), so it is unable to extract the duration when the user tells the system to schedule something for "an hour" rather than "1 hour".
-As discussed above, priority classification also fails when the prompts use negation, as it only evaluates for hardcoded keywords. 
+
+Priority classification also fails when the prompts use negation, as it only evaluates for hardcoded keywords. 
 
 ## Reflection
-This project taught me that while AI appears to demonstrate incredible capabilities, it often falls short when handling edge cases. Due to being trained on generalized datasets and using a smaller and less advanced model (flan-t5-small), the parser fails to handle nuance as well as I expected. This actually led me to a conversation with claude about how I could improve the model, which introduced me to the concept of fine tuning. While I wasn't able to experiment with it in this project due to time constraints and rely on hardcoded mappings to handle tailored inputs for the purposes of this application, I aim to explore fine-tuning given the opportunity.
+This project taught me that while AI appears to demonstrate incredible capabilities, it often falls short when handling edge cases. Due to being trained on generalized datasets and using a smaller and less advanced model (flan-t5-small), the parser fails to handle nuance as well as I expected.
 
-name replacement
-algorithm: skips designated caps (days of week, app name, etc.) and first letter - capitalized by convention
-"Bella needs a walk" is unaffected while "Give Bella a walk"
-vs.
-
-urgency - incorrect interpretation
-create a vet appointment
-prepare for surgery
-cancel the vet appointment -> high when should be low
-
-frequency
-- doesn't interpret frequency unless directly specified, alwasy defaulting to daily
-
-Walk for an hour
+This led me to a conversation with claude about how I could improve the model, which introduced me to the concept of fine tuning. While I wasn't able to experiment with it in this project due to time constraints and rely on hardcoded mappings to handle tailored inputs for the purposes of this application, I aim to explore fine-tuning given the opportunity.
