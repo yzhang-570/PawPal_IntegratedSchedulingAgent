@@ -18,6 +18,13 @@ The latest version adds the capability to interprets constraints and supports st
 - Filtering
 - Natural language parsing
 
+## 📸 Demo
+This demo is ~1 minute, featuring:
+1. Owner and Pet creation
+2. Manually adding a task
+3. Natural language task creation: successfully adding a parsed task, generating a schedule, and discarding a parsed task
+<img width="1234" height="908" alt="PawPal_IntegratedSchedulingAgent" src="https://github.com/user-attachments/assets/7f67e7ab-2959-4e92-a94f-55081a7c16ad" />
+
 ## Architecture Overview
 <img width="500" alt="Natural Language Task-2026-04-29-044230" src="https://github.com/user-attachments/assets/51b282b8-b394-49df-99b0-d9207593a506" />
 
